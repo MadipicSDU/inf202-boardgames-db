@@ -1,6 +1,6 @@
 # INF 202 — BoardGames DB (Full-Stack SQLite Web App)
 
-Clean, visualization-first 4-tab web application showcasing the **Board Games Relational Database** final group project (**Participants 1, 2, and 3**), connected live to `data/BoardGames_Verified.db` with zero external dependencies.
+Clean, visualization-first 4-tab web application showcasing the **Board Games Relational Database** final group project (**Participants 1, 2, and 3**), connected live to `data/BoardGames_Final.db` (the team's unified standard) with zero external dependencies.
 
 ## Quick Start
 
@@ -26,11 +26,11 @@ Clean, visualization-first 4-tab web application showcasing the **Board Games Re
 4. **Database** — 3 segmented modes:
    - **ER Diagram & Keys:** Interactive 6-table ER SVG (`+ raw_data`) with `8 Keys`, `Closures X⁺`, and `DDL & Sample` tabs + live `Integrity` pill
    - **Normalization:** **`−68.1%` Redundancy Ring**, Row Count Bars, 5-step `UNF → BCNF/4NF` pipeline, and visual `✕ vs ✓` anomaly cards
-   - **Views & Indexes:** 2 persistent views & 7 secondary indexes
+   - **Views & Indexes:** 3 official views (`v_game_profile`, `v_label_stats`, `v_complexity_band`) & 4 secondary indexes + `ANALYZE`
 
 ## Deploy on Render (Free)
 
-This folder is already a Git repo with `render.yaml`, `requirements.txt`, `Procfile`, and `data/BoardGames_Verified.db` (~8.5 MB).
+This folder is already a Git repo with `render.yaml`, `requirements.txt`, `Procfile`, and `data/BoardGames_Final.db` (~7.4 MB).
 
 1. **Create an empty GitHub repository** (e.g., `inf202-boardgames-db`) — do **not** initialize with README/.gitignore.
 2. **Push this folder:**
@@ -42,4 +42,4 @@ This folder is already a Git repo with `render.yaml`, `requirements.txt`, `Procf
 3. **Deploy on Render:** Go to https://dashboard.render.com → **New +** → **Blueprint** → select your repo → **Apply**.
    Render automatically reads `render.yaml`, boots `server.py` on `0.0.0.0:$PORT`, and checks `/api/health`.
 
-> **Note on Render Free tier:** The filesystem is ephemeral — games you add/edit/delete stay saved while the service is running, and reset back to the clean 20,327-game `BoardGames_Verified.db` whenever the service sleeps or redeploys (ideal for live demos).
+> **Note on Render Free tier:** The filesystem is ephemeral — games you add/edit/delete stay saved while the service is running, and reset back to the clean 20,327-game `BoardGames_Final.db` whenever the service sleeps or redeploys (ideal for live demos).

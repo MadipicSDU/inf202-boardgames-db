@@ -2,7 +2,7 @@
 """
 INF 202 — BoardGames DB Studio (Full-Stack SQLite Backend)
 Pure Python 3 standard library server (zero external dependencies).
-Connects live to webapp/data/BoardGames_Verified.db with PRAGMA foreign_keys = ON.
+Connects live to webapp/data/BoardGames_Final.db with PRAGMA foreign_keys = ON.
 """
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
 BASE_DIR = pathlib.Path(__file__).resolve().parent
-DB_PATH = pathlib.Path(os.environ.get("DB_PATH", str(BASE_DIR / "data" / "BoardGames_Verified.db")))
+DB_PATH = pathlib.Path(os.environ.get("DB_PATH", str(BASE_DIR / "data" / "BoardGames_Final.db")))
 PUBLIC_DIR = BASE_DIR / "public"
 DB_WRITE_LOCK = threading.Lock()
 
@@ -34,7 +34,7 @@ CORE_TABLES = [
     "domains",
     "game_domains",
 ]
-SAMPLE_ALLOWLIST = set(CORE_TABLES + ["v_game_profiles", "v_domain_summary"])
+SAMPLE_ALLOWLIST = set(CORE_TABLES + ["v_game_profile", "v_label_stats", "v_complexity_band"])
 
 SORT_MAP = {
     "bgg_rank_asc": "COALESCE(m.bgg_rank, 9999999) ASC, g.game_id ASC",
@@ -700,10 +700,10 @@ LIMIT 25;""",
     {
         "id": "VIEW_PROFILES",
         "category": "Joins & Views",
-        "title": "VIEW — v_game_profiles (Top-20 Unified View)",
+        "title": "VIEW — v_game_profile (Top-20 Unified View)",
         "owner": "Views & Indexes",
         "expected_rows": 20,
-        "ra": "π[rank,name,rating,domains_list,mechanics_list](v_game_profiles)",
+        "ra": "π[rank,name,rating,domains,mechanics](v_game_profile)",
         "purpose": "Queries the persistent SQLite view combining games, game_metrics, and non-multiplying domain/mechanic summaries.",
         "sql": """SELECT
     bgg_rank,
@@ -712,30 +712,46 @@ LIMIT 25;""",
     year_published,
     rating_average,
     complexity_average,
-    domains_list,
-    mechanics_list
-FROM v_game_profiles
+    domains,
+    mechanics
+FROM v_game_profile
 ORDER BY bgg_rank ASC
 LIMIT 20;""",
     },
     {
         "id": "VIEW_DOMAINS",
         "category": "Joins & Views",
-        "title": "VIEW — v_domain_summary (All 8 Domains)",
+        "title": "VIEW — v_label_stats (All 8 Domains)",
         "owner": "Views & Indexes",
         "expected_rows": 8,
-        "ra": "v_domain_summary",
-        "purpose": "Queries the persistent aggregated domain dashboard view using LEFT JOIN and GROUP BY.",
+        "ra": "σ[kind='Domain'](v_label_stats)",
+        "purpose": "Queries the persistent aggregated label statistics view filtered to the 8 board game domains.",
         "sql": """SELECT
-    domain_id,
-    domain_name,
-    game_count,
+    label AS domain_name,
+    games,
     avg_rating,
-    avg_complexity,
     total_votes,
-    avg_owned
-FROM v_domain_summary
-ORDER BY game_count DESC;""",
+    avg_owners
+FROM v_label_stats
+WHERE kind = 'Domain'
+ORDER BY avg_rating DESC;""",
+    },
+    {
+        "id": "VIEW_COMPLEXITY",
+        "category": "Joins & Views",
+        "title": "VIEW — v_complexity_band (RQ2 Bands)",
+        "owner": "Views & Indexes",
+        "expected_rows": 4,
+        "ra": "γ[weight_band; count(*), avg(rating), avg(owned)](v_complexity_band)",
+        "purpose": "Aggregates the persistent complexity-band view across all 19,901 games with recorded weight.",
+        "sql": """SELECT
+    weight_band,
+    COUNT(*) AS games,
+    ROUND(AVG(rating_average), 3) AS avg_rating,
+    ROUND(AVG(owned_users), 1) AS avg_owners
+FROM v_complexity_band
+GROUP BY weight_band
+ORDER BY weight_band;""",
     },
 ]
 SQL_LAB_MAP = {q["id"]: q for q in SQL_LAB_QUERIES}
@@ -754,8 +770,8 @@ SCHEMA_DOCS: dict[str, dict[str, Any]] = {
             "Primary key": "game_id (INTEGER PRIMARY KEY)",
             "Alternate key": "None (title is not unique in BGG data)",
             "Foreign key": "None (parent entity)",
-            "Natural key": "None verified in descriptive fields (name is non-unique)",
-            "Surrogate key": "game_id (externally assigned BGG identifier)",
+            "Natural key": "game_id (BGG's own stable external identifier)",
+            "Surrogate key": "None",
             "Composite key": "None (single-column PK)",
         },
         "closures": [
@@ -768,20 +784,20 @@ SCHEMA_DOCS: dict[str, dict[str, Any]] = {
     "game_metrics": {
         "purpose": "Single-snapshot community evaluation & ranking metrics (intentional 1:1 vertical partition of games).",
         "normal_forms": "1NF, 2NF, 3NF, BCNF, 4NF",
-        "determinants": ["{game_id}", "{bgg_rank} (empirical FD)"],
+        "determinants": ["{game_id}", "{bgg_rank}"],
         "keys": {
-            "Superkey": "game_id; bgg_rank (empirically unique in dataset); and 46 supersets containing either",
-            "Candidate key": "game_id (DDL-enforced); bgg_rank (empirically unique across 20,327 rows, 0 NULLs — no DDL UNIQUE yet)",
+            "Superkey": "game_id; bgg_rank; and 46 supersets containing either",
+            "Candidate key": "game_id; bgg_rank (both DDL-enforced UNIQUE NOT NULL)",
             "Primary key": "game_id (PK / FK → games.game_id)",
-            "Alternate key": "bgg_rank empirically (aligned note with Ansar: DDL omits UNIQUE; API validates uniqueness)",
-            "Foreign key": "game_id → games(game_id) (NO ACTION in current DDL)",
-            "Natural key": "None (inherits BGG game_id)",
-            "Surrogate key": "game_id (inherited from games)",
+            "Alternate key": "bgg_rank (UNIQUE NOT NULL — enforced in DDL via uq_metrics_bgg_rank)",
+            "Foreign key": "game_id → games(game_id) (NO ACTION)",
+            "Natural key": "game_id, bgg_rank (both from BGG source)",
+            "Surrogate key": "None",
             "Composite key": "None (single-column PK)",
         },
         "closures": [
             {"set": "{game_id}", "closure": "All 6 attributes (FD2)", "superkey": True, "role": "Minimal Candidate Key / PK"},
-            {"set": "{bgg_rank}", "closure": "All 6 attributes (FD3 → game_id → FD2)", "superkey": True, "role": "Empirical Alternate Key (no DDL UNIQUE)"},
+            {"set": "{bgg_rank}", "closure": "All 6 attributes (FD3 → game_id → FD2)", "superkey": True, "role": "Alternate Key (UNIQUE NOT NULL)"},
             {"set": "{rating_average}", "closure": "{rating_average} (621 distinct ratings)", "superkey": False, "role": "Non-key metric"},
         ],
     },
@@ -1480,16 +1496,24 @@ def run_acid_demo(demo_key: str) -> dict[str, Any]:
             elif demo_key == "integrity_errors":
                 tests = [
                     (
-                        "Test 4a: NOT NULL Constraint (games.name)",
+                        "T5: NOT NULL (games.name)",
                         "INSERT INTO games (game_id, name, year_published, min_players, max_players, play_time, min_age) VALUES (999904, NULL, 2026, 2, 4, 60, 12);",
                     ),
                     (
-                        "Test 4b: UNIQUE Constraint (mechanics.mechanic_name)",
-                        "INSERT INTO mechanics (mechanic_id, mechanic_name) VALUES (999904, 'Dice Rolling');",
+                        "T3: FOREIGN KEY (game_metrics.game_id)",
+                        "INSERT INTO game_metrics (game_id, users_rated, rating_average, bgg_rank, complexity_average, owned_users) VALUES (888888, 10, 7.00, 999905, 2.00, 10);",
                     ),
                     (
-                        "Test 4c: FOREIGN KEY Constraint (game_metrics.game_id)",
-                        "INSERT INTO game_metrics (game_id, users_rated, rating_average, bgg_rank, complexity_average, owned_users) VALUES (888888, 10, 7.00, 999905, 2.00, 10);",
+                        "T7: UNIQUE Alternate Key (bgg_rank = 1)",
+                        "UPDATE game_metrics SET bgg_rank = 1 WHERE game_id = 161936;",
+                    ),
+                    (
+                        "T8: CHECK Range (rating_average = 11.5)",
+                        "UPDATE game_metrics SET rating_average = 11.5 WHERE game_id = 174430;",
+                    ),
+                    (
+                        "T10: CHECK Player Range (min 6 > max 2)",
+                        "UPDATE games SET min_players = 6, max_players = 2 WHERE game_id = 174430;",
                     ),
                 ]
                 all_caught = True
@@ -1646,7 +1670,7 @@ class StudioHandler(BaseHTTPRequestHandler):
                     conn.close()
                 self.send_json({
                     "status": "ok",
-                    "database": "BoardGames_Verified.db",
+                    "database": "BoardGames_Final.db",
                     "foreign_keys_enabled": fk_on,
                     "integrity_check": integrity,
                     "fk_violations": fk_violations,
@@ -1687,9 +1711,17 @@ class StudioHandler(BaseHTTPRequestHandler):
                 try:
                     rows = conn.execute(
                         """
-                        SELECT domain_id, domain_name, game_count, avg_rating, avg_complexity, total_votes, avg_owned
-                        FROM v_domain_summary
-                        ORDER BY game_count DESC, domain_name ASC
+                        SELECT d.domain_id, d.domain_name,
+                               COUNT(gd.game_id) AS game_count,
+                               ROUND(AVG(m.rating_average), 3) AS avg_rating,
+                               ROUND(AVG(m.complexity_average), 3) AS avg_complexity,
+                               SUM(m.users_rated) AS total_votes,
+                               ROUND(AVG(m.owned_users), 1) AS avg_owned
+                        FROM domains d
+                        LEFT JOIN game_domains gd ON gd.domain_id = d.domain_id
+                        LEFT JOIN game_metrics m ON m.game_id = gd.game_id
+                        GROUP BY d.domain_id, d.domain_name
+                        ORDER BY game_count DESC, d.domain_name ASC
                         """
                     ).fetchall()
                 finally:
@@ -1986,7 +2018,7 @@ class StudioHandler(BaseHTTPRequestHandler):
             conn.close()
 
         self.send_json({
-            "database": "BoardGames_Verified.db",
+            "database": "BoardGames_Final.db",
             "integrity_check": integrity,
             "fk_violations": fk_violations,
             "tables": tables_payload,
@@ -1995,10 +2027,9 @@ class StudioHandler(BaseHTTPRequestHandler):
             "normalization_steps": NORMALIZATION_STEPS,
             "anomalies": ANOMALIES,
             "bgg_rank_note": (
-                "Empirical profiling across all 20,327 games confirms bgg_rank is strictly unique with 0 NULLs "
-                "(1..20,344, skipping 2230 + 16 excluded null-ID rows), making it a conceptual Candidate/Alternate Key. "
-                "Because Ansar's current CREATE_TABLE DDL omits UNIQUE(bgg_rank) and CHECK constraints, our Backend API "
-                "enforces uniqueness (returning 409 Conflict) and domain ranges before every COMMIT."
+                "BoardGames_Final.db enforces bgg_rank as UNIQUE NOT NULL with CHECK (bgg_rank > 0) "
+                "(constraint uq_metrics_bgg_rank), plus 10 named CHECK constraints across games, game_metrics, "
+                "mechanics, and domains (all verified via tests T1–T10)."
             ),
             "comma_audit_note": (
                 "The mechanic 'Worker Placement, Different Worker Types' retains an internal comma in 52 games. "
@@ -2104,12 +2135,14 @@ class StudioHandler(BaseHTTPRequestHandler):
                 raise ValueError("Field 'name' is required and cannot be empty.")
 
         year_published = parse_opt_int(body.get("year_published"), "year_published", -4000, 2100)
+        if year_published == 0:
+            raise ValueError("year_published cannot be 0 (negative values represent BCE; leave empty for unknown).")
         min_players = parse_opt_int(body.get("min_players"), "min_players", 1, 100)
         max_players = parse_opt_int(body.get("max_players"), "max_players", 1, 200)
         if min_players is not None and max_players is not None and min_players > max_players:
             raise ValueError("min_players cannot be greater than max_players.")
         play_time = parse_opt_int(body.get("play_time"), "play_time", 1, 100000)
-        min_age = parse_opt_int(body.get("min_age"), "min_age", 0, 99)
+        min_age = parse_opt_int(body.get("min_age"), "min_age", 1, 99)
 
         users_rated = parse_opt_int(body.get("users_rated"), "users_rated", 0)
         if is_create and users_rated is None:
@@ -2118,7 +2151,7 @@ class StudioHandler(BaseHTTPRequestHandler):
         if is_create and rating_average is None:
             raise ValueError("Field 'rating_average' (1.0–10.0) is required.")
         bgg_rank = parse_opt_int(body.get("bgg_rank"), "bgg_rank", 1)
-        complexity_average = parse_opt_float(body.get("complexity_average"), "complexity_average", 0.0, 5.0)
+        complexity_average = parse_opt_float(body.get("complexity_average"), "complexity_average", 1.0, 5.0)
         owned_users = parse_opt_int(body.get("owned_users"), "owned_users", 0)
         if is_create and owned_users is None:
             owned_users = 0

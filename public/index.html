@@ -223,7 +223,7 @@
           <button type="button" class="acid-btn-card" data-acid="integrity_errors">
             <span class="acid-letter red">C</span>
             <strong>Consistency</strong>
-            <span class="muted small">3 constraint tests</span>
+            <span class="muted small">5 DDL constraint tests</span>
           </button>
         </div>
         <div class="card" id="acidResultCard">
@@ -289,7 +289,7 @@ LIMIT 10;</textarea>
         </div>
         <div class="norm-badges-row">
           <div class="stat-strip-pill green"><strong>56,748</strong><span>clean mechanic links (comma fixed)</span></div>
-          <div class="stat-strip-pill amber"><strong>bgg_rank</strong><span>unique in data (no DDL UNIQUE yet)</span></div>
+          <div class="stat-strip-pill amber"><strong>bgg_rank</strong><span>UNIQUE NOT NULL + 10 CHECKs</span></div>
           <div class="stat-strip-pill blue"><strong>0</strong><span>non-key transitive FDs</span></div>
         </div>
         <div class="card">
@@ -355,8 +355,8 @@ LIMIT 10;</textarea>
             <input type="number" id="fgRating" step="0.01" min="1" max="10" required value="8.25" />
           </div>
           <div class="field">
-            <label for="fgComplexity">Weight (0–5)</label>
-            <input type="number" id="fgComplexity" step="0.01" min="0" max="5" value="2.80" />
+            <label for="fgComplexity">Weight (1–5)</label>
+            <input type="number" id="fgComplexity" step="0.01" min="1" max="5" value="2.80" />
           </div>
           <div class="field">
             <label for="fgMinP">Min Players</label>
@@ -372,7 +372,7 @@ LIMIT 10;</textarea>
           </div>
           <div class="field">
             <label for="fgAge">Min Age</label>
-            <input type="number" id="fgAge" min="0" max="99" value="12" />
+            <input type="number" id="fgAge" min="1" max="99" value="12" />
           </div>
           <div class="field">
             <label for="fgVotes">Votes</label>

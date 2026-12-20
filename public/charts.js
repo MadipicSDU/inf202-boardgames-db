@@ -449,9 +449,9 @@
         ])}
         ${box("game_metrics", 340, 210, 260, 134, "#1b7a4a", [
           { k: "PK/FK", n: "game_id", t: "INT", c: "#1d4ed8" },
-          { k: "", n: "users_rated", t: "INT" },
-          { k: "", n: "rating_average", t: "REAL" },
-          { k: "AK*", n: "bgg_rank", t: "INT", c: "#b45309" },
+          { k: "NN", n: "users_rated", t: "INT", c: "#b45309" },
+          { k: "NN", n: "rating_average", t: "REAL", c: "#b45309" },
+          { k: "UQ NN", n: "bgg_rank", t: "INT", c: "#b45309" },
           { k: "", n: "complexity_average", t: "REAL" },
           { k: "", n: "owned_users", t: "INT" },
         ])}
@@ -462,7 +462,7 @@
         ${box("raw_data", 20, 332, 250, 48, "#64748b", [
           { k: "UNF", n: "Original CSV (14 cols)", t: "raw", c: "#475569" },
         ])}
-        <text x="340" y="368" font-size="10.5" fill="#64748b">Click any table to view keys, closures &amp; rows  ·  AK* = unique in data, no DDL UNIQUE</text>
+        <text x="340" y="368" font-size="10.2" fill="#64748b">BoardGames_Final.db · Click any table to inspect keys, closures &amp; rows · 10 CHECK constraints</text>
       </svg>
     `;
   }
