@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BoardGames DB — INF 202</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+            <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+            <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
+            <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
+          </svg>
+        </div>
+        <span class="brand-name">BoardGames DB</span>
+      </div>
+
+      <nav class="main-nav" aria-label="Primary navigation">
+        <button type="button" class="nav-btn active" data-tab="explore">Explore</button>
+        <button type="button" class="nav-btn" data-tab="insights">Insights</button>
+        <button type="button" class="nav-btn" data-tab="sqlacid">SQL &amp; ACID</button>
+        <button type="button" class="nav-btn" data-tab="database">Database</button>
+      </nav>
+
+      <div class="topbar-right">
+        <div class="conn-pill" id="connPill">
+          <span class="status-dot"></span>
+          <span id="connText">Connecting…</span>
+        </div>
+        <button type="button" id="btnAddGame" class="btn btn-primary">+ Add Game</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <!-- =================================================================== -->
+    <!-- TAB 1: EXPLORE (CRUD + VISUAL SNAPSHOT)                             -->
+    <!-- =================================================================== -->
+    <section id="tab-explore" class="tab-panel active" role="tabpanel">
+      <div class="hero-strip">
+        <div class="kpi-quad">
+          <div class="kpi-tile">
+            <span class="kpi-label">Games</span>
+            <strong class="kpi-num" id="kpiGames">—</strong>
+          </div>
+          <div class="kpi-tile">
+            <span class="kpi-label">Avg Rating</span>
+            <strong class="kpi-num amber" id="kpiRating">—</strong>
+          </div>
+          <div class="kpi-tile">
+            <span class="kpi-label">Avg Weight</span>
+            <strong class="kpi-num" id="kpiComplexity">—</strong>
+          </div>
+          <div class="kpi-tile">
+            <span class="kpi-label">Total Votes</span>
+            <strong class="kpi-num" id="kpiVotes">—</strong>
+          </div>
+        </div>
+
+        <div class="card donut-card" id="domainDonutWrap">
+          <div class="empty-inline">Loading domains…</div>
+        </div>
+      </div>
+
+      <div class="card toolbar-card">
+        <div class="toolbar-row">
+          <input type="search" id="fSearch" class="tool-search" placeholder="Search title or BGG ID…" aria-label="Search title or BGG ID" />
+          <select id="fDomain" class="tool-select" aria-label="Filter by domain"><option value="">All Domains</option></select>
+          <select id="fSort" class="tool-select" aria-label="Sort games">
+            <option value="bgg_rank_asc">Sort: Rank</option>
+            <option value="rating_desc">Sort: Rating</option>
+            <option value="owned_desc">Sort: Owned</option>
+            <option value="users_rated_desc">Sort: Votes</option>
+            <option value="complexity_desc">Sort: Weight</option>
+            <option value="year_desc">Sort: Newest</option>
+            <option value="name_asc">Sort: A–Z</option>
+          </select>
+          <button type="button" id="btnToggleFilters" class="btn btn-secondary">Filters</button>
+          <button type="button" id="btnResetFilters" class="btn btn-ghost">Reset</button>
+          <button type="button" id="btnToggleSql" class="btn btn-ghost btn-mono">SQL</button>
+        </div>
+
+        <div class="extra-filters hidden" id="extraFilters">
+          <div class="extra-grid">
+            <div class="field">
+              <label for="fMechanic">Mechanic</label>
+              <select id="fMechanic"><option value="">All (182)</option></select>
+            </div>
+            <div class="field">
+              <label for="fPlayers">Players</label>
+              <input type="number" id="fPlayers" min="1" max="100" placeholder="4" />
+            </div>
+            <div class="field">
+              <label for="fMinRating">Min Rating</label>
+              <select id="fMinRating">
+                <option value="">Any</option>
+                <option value="7.0">7.0+</option>
+                <option value="7.5">7.5+</option>
+                <option value="8.0">8.0+</option>
+                <option value="8.5">8.5+</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="fMaxTime">Max Min</label>
+              <input type="number" id="fMaxTime" min="1" max="10000" placeholder="60" />
+            </div>
+            <div class="field">
+              <label for="fYearFrom">Year From</label>
+              <input type="number" id="fYearFrom" min="-4000" max="2100" placeholder="1950" />
+            </div>
+            <div class="field">
+              <label for="fYearTo">Year To</label>
+              <input type="number" id="fYearTo" min="-4000" max="2100" placeholder="2026" />
+            </div>
+            <div class="field field-end">
+              <button type="button" id="btnApplyFilters" class="btn btn-primary">Apply</button>
+            </div>
+          </div>
+
+          <div class="preset-row">
+            <button type="button" class="chip-btn" data-preset="all">All</button>
+            <button type="button" class="chip-btn" data-preset="p3_four_hour">4p ≤ 60m</button>
+            <button type="button" class="chip-btn" data-preset="p3_gloom">Gloomhaven</button>
+            <button type="button" class="chip-btn" data-preset="elite_strat">Strategy 8+</button>
+            <button type="button" class="chip-btn" data-preset="custom">Custom Added</button>
+          </div>
+        </div>
+
+        <pre class="sql-box hidden" id="catalogSqlBox"></pre>
+      </div>
+
+      <div class="card table-card">
+        <div class="table-meta-bar">
+          <span id="catalogCountText" class="fw-600">Loading…</span>
+          <span id="catalogTiming" class="timing-badge">— ms</span>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Rank</th>
+                <th>Game</th>
+                <th>Players / Time</th>
+                <th>Rating</th>
+                <th>Weight</th>
+                <th>Owned</th>
+                <th class="text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="catalogTbody">
+              <tr><td colspan="7" class="empty-cell">Loading games…</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="pagination-bar">
+          <span class="muted small" id="pageInfo">—</span>
+          <div class="pager-btns">
+            <button type="button" id="btnPrevPage" class="btn btn-secondary btn-sm">← Prev</button>
+            <button type="button" id="btnNextPage" class="btn btn-secondary btn-sm">Next →</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- TAB 2: INSIGHTS (VISUAL 2×2 RESEARCH DASHBOARD)                     -->
+    <!-- =================================================================== -->
+    <section id="tab-insights" class="tab-panel" role="tabpanel">
+      <div id="insightsGrid" class="insights-grid">
+        <div class="card empty-cell">Running live research queries…</div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- TAB 3: SQL & ACID (3 SEGMENTED SUB-MODES)                           -->
+    <!-- =================================================================== -->
+    <section id="tab-sqlacid" class="tab-panel" role="tabpanel">
+      <div class="submode-bar">
+        <div class="segmented" role="tablist" aria-label="SQL and ACID modes">
+          <button type="button" class="seg-btn active" data-sqlmode="lab">SQL &amp; RA Lab</button>
+          <button type="button" class="seg-btn" data-sqlmode="acid">ACID Live Demos</button>
+          <button type="button" class="seg-btn" data-sqlmode="sandbox">SQL Sandbox</button>
+        </div>
+      </div>
+
+      <!-- Sub-mode: SQL & RA Lab -->
+      <div id="sqlmode-lab" class="submode-panel active">
+        <div class="lab-layout">
+          <aside class="card lab-sidebar">
+            <div class="pill-row" id="sqlLabCats"></div>
+            <div class="lab-list" id="sqlLabList"></div>
+          </aside>
+          <div class="card" id="sqlLabDetail">
+            <div class="empty-cell">Select a query</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sub-mode: ACID Live Demos -->
+      <div id="sqlmode-acid" class="submode-panel">
+        <div class="acid-grid">
+          <button type="button" class="acid-btn-card" data-acid="rollback">
+            <span class="acid-letter green">A</span>
+            <strong>Atomicity</strong>
+            <span class="muted small">ROLLBACK demo</span>
+          </button>
+          <button type="button" class="acid-btn-card" data-acid="commit_cleanup">
+            <span class="acid-letter blue">D</span>
+            <strong>Durability</strong>
+            <span class="muted small">COMMIT + cleanup</span>
+          </button>
+          <button type="button" class="acid-btn-card" data-acid="savepoint">
+            <span class="acid-letter amber">S</span>
+            <strong>Savepoint</strong>
+            <span class="muted small">Partial undo</span>
+          </button>
+          <button type="button" class="acid-btn-card" data-acid="integrity_errors">
+            <span class="acid-letter red">C</span>
+            <strong>Consistency</strong>
+            <span class="muted small">3 constraint tests</span>
+          </button>
+        </div>
+        <div class="card" id="acidResultCard">
+          <div class="empty-cell">Click any card above to run a live SQLite transaction demo.</div>
+        </div>
+      </div>
+
+      <!-- Sub-mode: Read-Only SQL Sandbox -->
+      <div id="sqlmode-sandbox" class="submode-panel">
+        <div class="card">
+          <div class="sandbox-head">
+            <div class="pill-row">
+              <button type="button" class="chip-btn" id="btnSbTop5">Top 5 Games</button>
+              <button type="button" class="chip-btn" id="btnSbComma">Worker Placement</button>
+              <button type="button" class="chip-btn" id="btnSbBlock">Test DELETE Block</button>
+            </div>
+            <span class="badge badge-green">Read-Only</span>
+          </div>
+          <textarea id="sandboxSql" class="sql-textarea" rows="5" spellcheck="false">SELECT g.game_id, g.name, m.bgg_rank, m.rating_average, m.owned_users
+FROM games g JOIN game_metrics m USING(game_id)
+ORDER BY m.bgg_rank ASC
+LIMIT 10;</textarea>
+          <div class="sandbox-actions">
+            <button type="button" id="btnRunSandbox" class="btn btn-primary">▶ Run Query</button>
+            <span id="sandboxStatus" class="muted small"></span>
+          </div>
+          <div id="sandboxOutput"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- TAB 4: DATABASE (3 SEGMENTED SUB-MODES)                             -->
+    <!-- =================================================================== -->
+    <section id="tab-database" class="tab-panel" role="tabpanel">
+      <div class="submode-bar">
+        <div class="segmented" role="tablist" aria-label="Database inspection modes">
+          <button type="button" class="seg-btn active" data-dbmode="er">ER Diagram &amp; Keys</button>
+          <button type="button" class="seg-btn" data-dbmode="norm">Normalization</button>
+          <button type="button" class="seg-btn" data-dbmode="views">Views &amp; Indexes</button>
+        </div>
+        <button type="button" id="btnIntegrityPill" class="integrity-pill" title="Click to re-run PRAGMA integrity checks">
+          <span class="status-dot"></span>
+          <span id="integrityText">Integrity: Checking…</span>
+        </button>
+      </div>
+
+      <!-- Sub-mode: ER Diagram & Keys -->
+      <div id="dbmode-er" class="submode-panel active">
+        <div class="card er-card">
+          <div class="er-svg-wrap" id="erDiagramWrap"></div>
+        </div>
+        <div class="card" id="schemaDetailCard">
+          <div class="empty-cell">Click any table in the ER diagram.</div>
+        </div>
+      </div>
+
+      <!-- Sub-mode: Normalization -->
+      <div id="dbmode-norm" class="submode-panel">
+        <div class="norm-hero">
+          <div class="card ring-card" id="redundancyRingWrap"></div>
+          <div class="card" id="normBarWrap"></div>
+        </div>
+        <div class="norm-badges-row">
+          <div class="stat-strip-pill green"><strong>56,748</strong><span>clean mechanic links (comma fixed)</span></div>
+          <div class="stat-strip-pill amber"><strong>bgg_rank</strong><span>unique in data (no DDL UNIQUE yet)</span></div>
+          <div class="stat-strip-pill blue"><strong>0</strong><span>non-key transitive FDs</span></div>
+        </div>
+        <div class="card">
+          <div class="stepper" id="normStepper"></div>
+          <div id="normDetail"></div>
+        </div>
+        <div class="card">
+          <h3 class="card-title">Anomalies Eliminated</h3>
+          <div class="anomaly-grid" id="anomalyGrid"></div>
+        </div>
+      </div>
+
+      <!-- Sub-mode: Views & Indexes -->
+      <div id="dbmode-views" class="submode-panel">
+        <div class="two-col" id="viewsIndexesWrap"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- INSPECT MODAL -->
+  <div class="modal-backdrop hidden" id="inspectModal" role="dialog" aria-modal="true" aria-labelledby="inspectTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <h3 id="inspectTitle">Game</h3>
+          <p class="muted small" id="inspectSub"></p>
+        </div>
+        <button type="button" class="icon-btn" data-close="inspectModal" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body" id="inspectBody"></div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-secondary" data-close="inspectModal">Close</button>
+        <button type="button" class="btn btn-primary" id="btnInspectEdit">Edit</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ADD / EDIT MODAL -->
+  <div class="modal-backdrop hidden" id="formModal" role="dialog" aria-modal="true" aria-labelledby="formModalTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="formModalTitle">Add Game</h3>
+        <button type="button" class="icon-btn" data-close="formModal" aria-label="Close">✕</button>
+      </div>
+      <form id="gameForm" class="modal-body">
+        <input type="hidden" id="fgEditId" value="" />
+        <div id="formErrorBox" class="form-error hidden"></div>
+        <div class="form-grid">
+          <div class="field field-span-2">
+            <label for="fgName">Title *</label>
+            <input type="text" id="fgName" required placeholder="e.g., Dune: Imperium" />
+          </div>
+          <div class="field">
+            <label for="fgRank">BGG Rank (optional)</label>
+            <input type="number" id="fgRank" min="1" placeholder="Auto" />
+          </div>
+          <div class="field">
+            <label for="fgYear">Year</label>
+            <input type="number" id="fgYear" min="-4000" max="2100" value="2026" />
+          </div>
+          <div class="field">
+            <label for="fgRating">Rating (1–10) *</label>
+            <input type="number" id="fgRating" step="0.01" min="1" max="10" required value="8.25" />
+          </div>
+          <div class="field">
+            <label for="fgComplexity">Weight (0–5)</label>
+            <input type="number" id="fgComplexity" step="0.01" min="0" max="5" value="2.80" />
+          </div>
+          <div class="field">
+            <label for="fgMinP">Min Players</label>
+            <input type="number" id="fgMinP" min="1" max="100" value="2" />
+          </div>
+          <div class="field">
+            <label for="fgMaxP">Max Players</label>
+            <input type="number" id="fgMaxP" min="1" max="200" value="4" />
+          </div>
+          <div class="field">
+            <label for="fgTime">Time (min)</label>
+            <input type="number" id="fgTime" min="1" max="100000" value="60" />
+          </div>
+          <div class="field">
+            <label for="fgAge">Min Age</label>
+            <input type="number" id="fgAge" min="0" max="99" value="12" />
+          </div>
+          <div class="field">
+            <label for="fgVotes">Votes</label>
+            <input type="number" id="fgVotes" min="0" value="250" />
+          </div>
+          <div class="field">
+            <label for="fgOwned">Owned</label>
+            <input type="number" id="fgOwned" min="0" value="400" />
+          </div>
+        </div>
+
+        <div class="form-section">
+          <div class="mini-label">Domains</div>
+          <div class="checkbox-grid" id="fgDomainsWrap"></div>
+        </div>
+
+        <div class="form-section">
+          <div class="row-between">
+            <div class="mini-label">Mechanics</div>
+            <input type="search" id="fgMechSearch" class="mech-search" placeholder="Filter…" />
+          </div>
+          <div class="mech-checklist" id="fgMechanicsWrap"></div>
+        </div>
+
+        <div class="modal-foot">
+          <button type="button" class="btn btn-secondary" data-close="formModal">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="btnSaveGame">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toastStack" class="toast-stack" aria-live="polite"></div>
+
+  <script src="/charts.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

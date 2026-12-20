@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: inf202-boardgames-db
+    runtime: python
+    plan: free
+    buildCommand: python --version
+    startCommand: python server.py --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.7
